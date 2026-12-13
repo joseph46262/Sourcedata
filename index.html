@@ -276,7 +276,7 @@
         .card h3 { font-size: 1.05rem; color: var(--ink); }
         .form-group { margin-bottom: 12px; text-align: right; }
         label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.85rem; color: var(--steel-700); }
-        input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], select {
+        input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], input[type="tel"], select {
             width: 100%;
             padding: 10px 11px;
             border: 1px solid var(--steel-300);
@@ -519,20 +519,7 @@
             * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             @page { size:A4 landscape; margin:10mm; }
         }
-        .sup-tablewrap { overflow:auto; max-height:70vh; margin-top:10px; border:1px solid #d5dde5; border-radius:8px; background:#fff; }
-        .sup-table { border-collapse:collapse; width:100%; font-size:.82rem; }
-        .sup-table th { position:sticky; top:0; z-index:2; background:#1e3a8a; color:#fff; padding:8px 10px; white-space:nowrap; text-align:right; }
-        .sup-table td { padding:7px 10px; border-top:1px solid #e3e8ee; vertical-align:top; min-width:70px; }
-        .sup-table td.c-wide { min-width:160px; }
-        .sup-table td.c-num { white-space:nowrap; direction:ltr; text-align:right; }
-        .sup-table td.c-n, .sup-table td.c-sym { text-align:center; min-width:0; }
-        .sup-table td.c-act { white-space:nowrap; }
-        .sup-table td.c-name { position:sticky; inset-inline-start:0; background:#f7f9fc; min-width:140px; }
-        .sup-table tr.off td { background:#fdf0ee; color:#7a2a22; }
-        .sup-table tr.off td.c-name { background:#fbe3df; }
-        .sup-table tr.star td.c-name { box-shadow:inset -4px 0 0 #e8a317; }
-        .sup-table tr:hover td { background:#eef4ff; }
-        .sup-table a { color:var(--primary); font-weight:700; }
+        .sup-form { border-bottom:2px solid #d5dde5; padding-bottom:6px; margin-bottom:14px; }
         .sup-card { border:1px solid #d5dde5; border-inline-start:6px solid #3d6b2e; border-radius:8px; background:#fff; margin-top:10px; padding:10px 12px; }
         .sup-card.off { border-inline-start-color:#b3362a; opacity:.85; }
         .sup-card.star { border-inline-start-color:#e8a317; }
@@ -700,10 +687,44 @@
         </div>
 
         <div id="suppliers-section" class="card" style="display:none;">
+        <div id="sup-form-card" class="sup-form">
+            <h3 id="sup-title" style="margin:0 0 10px;">إضافة مورد جديد</h3>
+<div class="form-group"><label>اسم المورد (مطلوب):</label><input type="text" id="sup-name" maxlength="100"></div>
+        <div class="sup-row2">
+            <div class="form-group"><label>المكان:</label><select id="sup-place"></select></div>
+            <div class="form-group"><label>نوع الصنف:</label><select id="sup-itype"></select></div>
+        </div>
+        <div class="form-group"><label>العنوان:</label><input type="text" id="sup-address" maxlength="300"></div>
+        <div class="sup-row2">
+            <div class="form-group"><label>رقم التليفون:</label><input type="tel" id="sup-phone" maxlength="40" inputmode="tel"></div>
+            <div class="form-group"><label>رقم التليفون 2:</label><input type="tel" id="sup-phone2" maxlength="40" inputmode="tel"></div>
+        </div>
+        <div class="form-group"><label>اللوكيشن (رابط Google Maps):</label>
+            <input type="text" id="sup-map" maxlength="500" placeholder="الصق رابط الخريطة أو استخدم موقعي الحالي">
+            <div class="btn-row"><button type="button" class="btn btn-ghost" onclick="supUseMyLocation()">📍 موقعي الحالي</button><button type="button" class="btn btn-ghost" onclick="supOpenMapField()">فتح في الخرائط</button></div></div>
+        <div class="form-group"><label>الوصف:</label><input type="text" id="sup-desc" maxlength="300"></div>
+        <div class="sup-row2">
+            <div class="form-group"><label>حالة التعامل مع الشركة:</label><select id="sup-dealing"><option value="ok">✔ (يُتعامل معه)</option><option value="no">✘ (متوقف)</option><option value="star">* (خاص)</option></select></div>
+            <div class="form-group"><label>الموقف الحسابي:</label><select id="sup-acc"><option value="">— اختر —</option><option value="آجل">آجل</option><option value="خالص">خالص</option></select></div>
+        </div>
+        <div class="sup-row2">
+            <div class="form-group"><label>الموقف الضريبي (مطلوب):</label><input type="number" id="sup-tax" step="any" min="0" list="sup-tax-list" inputmode="decimal" placeholder="1 أو 1.14"><datalist id="sup-tax-list"><option value="1"></option><option value="1.14"></option></datalist></div>
+            <div class="form-group"><label>الاسم الذي يُكتب به الشيك:</label><input type="text" id="sup-check" maxlength="120"></div>
+        </div>
+        <div class="form-group"><label>ملاحظات:</label><input type="text" id="sup-notes" maxlength="300"></div>
+                    <div id="sup-err" class="recv-warn"></div>
+            <div id="sup-msg" class="helper-note" style="color:#2d6a1f;font-weight:700;"></div>
+            <div class="btn-row">
+                <button type="button" id="sup-save-btn" class="btn btn-success" onclick="saveSupplier()">+ إضافة المورد</button>
+                <button type="button" id="sup-cancel-btn" class="btn btn-secondary" onclick="closeSupplierEdit()">مسح الحقول</button>
+            </div>
+        </div>
+
+
             <div class="list-head">
                 <h3 style="margin:0;">الموردين (قائمة مشتركة)</h3>
                 <div class="btn-row" style="margin:0;">
-                    <button class="btn btn-success" onclick="openSupplierEdit(null)">+ مورد جديد</button>
+                    
                     
                     <button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
                 </div>
@@ -921,40 +942,6 @@
         <div class="btn-row">
             <button class="btn btn-primary" onclick="saveInvoiceEdit()">حفظ</button>
             <button class="btn btn-secondary" onclick="closeInvoiceEdit()">إلغاء</button>
-        </div>
-    </div>
-</div>
-
-<div id="sup-modal" class="recv-overlay" onclick="if(event.target===this)closeSupplierEdit()">
-    <div class="recv-box">
-        <h3 id="sup-title">مورد جديد</h3>
-        <div class="form-group"><label>اسم المورد (مطلوب):</label><input type="text" id="sup-name" maxlength="100"></div>
-        <div class="sup-row2">
-            <div class="form-group"><label>المكان:</label><select id="sup-place"></select></div>
-            <div class="form-group"><label>نوع الصنف:</label><select id="sup-itype"></select></div>
-        </div>
-        <div class="form-group"><label>العنوان:</label><input type="text" id="sup-address" maxlength="300"></div>
-        <div class="sup-row2">
-            <div class="form-group"><label>رقم التليفون:</label><input type="tel" id="sup-phone" maxlength="40" inputmode="tel"></div>
-            <div class="form-group"><label>رقم التليفون 2:</label><input type="tel" id="sup-phone2" maxlength="40" inputmode="tel"></div>
-        </div>
-        <div class="form-group"><label>اللوكيشن (رابط Google Maps):</label>
-            <input type="text" id="sup-map" maxlength="500" placeholder="الصق رابط الخريطة أو استخدم موقعي الحالي">
-            <div class="btn-row"><button type="button" class="btn btn-ghost" onclick="supUseMyLocation()">📍 موقعي الحالي</button><button type="button" class="btn btn-ghost" onclick="supOpenMapField()">فتح في الخرائط</button></div></div>
-        <div class="form-group"><label>الوصف:</label><input type="text" id="sup-desc" maxlength="300"></div>
-        <div class="sup-row2">
-            <div class="form-group"><label>حالة التعامل مع الشركة:</label><select id="sup-dealing"><option value="ok">✔ (يُتعامل معه)</option><option value="no">✘ (متوقف)</option><option value="star">* (خاص)</option></select></div>
-            <div class="form-group"><label>الموقف الحسابي:</label><select id="sup-acc"><option value="">— اختر —</option><option value="آجل">آجل</option><option value="خالص">خالص</option></select></div>
-        </div>
-        <div class="sup-row2">
-            <div class="form-group"><label>الموقف الضريبي (مطلوب):</label><input type="number" id="sup-tax" step="any" min="0" list="sup-tax-list" inputmode="decimal" placeholder="1 أو 1.14"><datalist id="sup-tax-list"><option value="1"></option><option value="1.14"></option></datalist></div>
-            <div class="form-group"><label>الاسم الذي يُكتب به الشيك:</label><input type="text" id="sup-check" maxlength="120"></div>
-        </div>
-        <div class="form-group"><label>ملاحظات:</label><input type="text" id="sup-notes" maxlength="300"></div>
-        <div id="sup-err" class="recv-warn"></div>
-        <div class="btn-row">
-            <button class="btn btn-primary" onclick="saveSupplier()">حفظ</button>
-            <button class="btn btn-secondary" onclick="closeSupplierEdit()">إلغاء</button>
         </div>
     </div>
 </div>
@@ -2477,7 +2464,7 @@
         if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
-        const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports' || (tab === 'suppliers' && APP_MODE === 'sourcedata'));
+        const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
         const _rp = document.getElementById('tab-reports'); if (_rp) _rp.classList.toggle('active-parent', tab === 'reports');
         if (tab === 'sdsettings') {
             const b = document.getElementById('tab-sd-settings'); if (b) b.classList.add('active');
@@ -2492,6 +2479,7 @@
             recordsSec.style.display = 'none';
             adminSec.style.display = 'none';
             supSec.style.display = 'block';
+            if (APP_MODE === 'sourcedata' && supEditId === null && canWriteSuppliers()) openSupplierEdit(null);
             renderSuppliers();
         } else if (tab === 'reports') {
             setReportsOpen(true);
@@ -2782,31 +2770,18 @@
         if (!Object.keys(suppliers).length) { box.innerHTML = '<div class="empty">لا يوجد موردين بعد. اضغط «+ مورد جديد».</div>'; return; }
         if (!list.length) { box.innerHTML = '<div class="empty">لا توجد نتائج مطابقة.</div>'; return; }
         const SYM = { ok: '✔', no: '✘', star: '*' };
-        const tel = (n) => n ? `<a href="tel:${escapeHtml(String(n).replace(/[^0-9+]/g, ''))}">${escapeHtml(n)}</a>` : '';
-        const rows = list.map((x, i) => {
-            const map = x.mapUrl ? `<a href="${escapeHtml(mapHref(x.mapUrl))}" target="_blank" rel="noopener">📍 فتح</a>` : '';
-            return `<tr class="${x.dealing === 'no' ? 'off' : x.dealing === 'star' ? 'star' : ''}">
-                <td class="c-n">${i + 1}</td>
-                <td class="c-name"><b>${escapeHtml(x.name)}</b></td>
-                <td>${escapeHtml(x.place || '')}</td>
-                <td class="c-wide">${escapeHtml(x.address || '')}</td>
-                <td class="c-num">${tel(x.phone)}</td>
-                <td class="c-num">${tel(x.phone2)}</td>
-                <td>${escapeHtml(x.itemType || '')}</td>
-                <td class="c-wide">${escapeHtml(x.description || '')}</td>
-                <td class="c-sym"><span class="sup-sym ${x.dealing}">${SYM[x.dealing] || ''}</span></td>
-                <td class="c-wide">${escapeHtml(x.notes || '')}</td>
-                <td class="c-num">${x.tax || '—'}</td>
-                <td>${escapeHtml(x.accountStatus || '')}</td>
-                <td>${escapeHtml(x.checkName || '')}</td>
-                <td>${map}</td>
-                <td class="c-act">${canWriteSuppliers() ? `<button type="button" class="btn btn-edit" onclick="openSupplierEdit('${x.id}')">تعديل</button>` : ''}${canAdminSuppliers() ? `<button type="button" class="btn btn-danger" onclick="deleteSupplier('${x.id}')">حذف</button>` : ''}</td>
-            </tr>`;
+        box.innerHTML = list.map(x => {
+            const used = Object.values(accounts).filter(a => a.supplierId === x.id).length;
+            const tel = (n) => n ? `<a href="tel:${escapeHtml(String(n).replace(/[^0-9+]/g, ''))}">${escapeHtml(n)}</a>` : '';
+            const map = x.mapUrl ? `<a href="${escapeHtml(mapHref(x.mapUrl))}" target="_blank" rel="noopener">📍 الخريطة</a>` : '';
+            return `<article class="sup-card ${x.dealing === 'no' ? 'off' : x.dealing === 'star' ? 'star' : ''}">
+                <div class="rec-title"><span class="sup-sym ${x.dealing}">${SYM[x.dealing]}</span><span class="sup-name">${escapeHtml(x.name)}</span>${x.itemType ? `<span class="rec-mat">${escapeHtml(x.itemType)}</span>` : ''}${x.place ? `<span class="stars-lbl">${escapeHtml(x.place)}</span>` : ''}</div>
+                <div class="sup-lines">${tel(x.phone)}${tel(x.phone2)}${map}${x.address ? `<span>العنوان: <b>${escapeHtml(x.address)}</b></span>` : ''}</div>
+                <div class="sup-lines"><span>الموقف الضريبي: <b class="num">${x.tax || '—'}</b></span><span>الموقف الحسابي: <b>${escapeHtml(x.accountStatus || '—')}</b></span>${x.checkName ? `<span>اسم الشيك: <b>${escapeHtml(x.checkName)}</b></span>` : ''}${used ? `<span>مسعّر في <b class="num">${used}</b> عملية شراء</span>` : ''}</div>
+                ${x.description ? `<div class="sup-lines"><span>الوصف: <b>${escapeHtml(x.description)}</b></span></div>` : ''}${x.notes ? `<div class="sup-lines"><span>ملاحظات: <b>${escapeHtml(x.notes)}</b></span></div>` : ''}
+                <div class="rec-actions">${canWriteSuppliers() ? `<button type="button" class="btn btn-edit" onclick="openSupplierEdit('${x.id}')">تعديل</button>` : ''}${canAdminSuppliers() ? `<button type="button" class="btn btn-danger" onclick="deleteSupplier('${x.id}')">حذف</button>` : ''}</div>
+            </article>`;
         }).join('');
-        box.innerHTML = `<div class="helper-note" style="margin:8px 0 0;">عدد الموردين المعروضين: <b>${list.length}</b> من ${Object.keys(suppliers).length}</div>
-            <div class="sup-tablewrap"><table class="sup-table"><thead><tr>
-                <th>#</th><th>الموردين</th><th>المكان</th><th>العنوان</th><th>رقم التليفون</th><th>رقم التليفون2</th><th>نوع الصنف</th><th>الوصف</th><th>حالة التعامل</th><th>ملاحظات</th><th>الموقف الضريبي</th><th>الموقف الحسابي</th><th>الاسم الذي يكتب به الشيك</th><th>اللوكيشن</th><th></th>
-            </tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     let supEditId = null, supQuickFromPricing = false;
@@ -2815,7 +2790,11 @@
         supEditId = id; supQuickFromPricing = !!fromPricing;
         const x = id ? suppliers[id] : null;
         if (id && !x) return;
-        document.getElementById('sup-title').innerText = x ? 'تعديل مورد' : 'مورد جديد';
+        document.getElementById('sup-title').innerText = x ? 'تعديل مورد: ' + x.name : (APP_MODE === 'sourcedata' ? 'إضافة مورد جديد' : 'مورد جديد');
+        if (APP_MODE === 'sourcedata') {
+            const sb = document.getElementById('sup-save-btn'); if (sb) sb.innerText = x ? 'حفظ التعديل' : '+ إضافة المورد';
+            const cb = document.getElementById('sup-cancel-btn'); if (cb) cb.innerText = x ? 'إلغاء التعديل' : 'مسح الحقول';
+        }
         const nm = document.getElementById('sup-name');
         nm.value = x ? x.name : '';
         nm.disabled = !!x && !canAdminSuppliers();
@@ -2826,9 +2805,17 @@
         set('sup-desc', x && x.description); set('sup-dealing', x ? x.dealing : 'ok'); set('sup-acc', x && x.accountStatus);
         set('sup-tax', x && x.tax ? x.tax : ''); set('sup-check', x && x.checkName); set('sup-notes', x && x.notes);
         document.getElementById('sup-err').innerText = '';
+        if (APP_MODE === 'sourcedata') {
+            const fc = document.getElementById('sup-form-card');
+            if (x && fc && fc.scrollIntoView) { try { fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+            return;
+        }
         document.getElementById('sup-modal').style.display = 'flex';
     }
-    function closeSupplierEdit() { supEditId = null; const m = document.getElementById('sup-modal'); if (m) m.style.display = 'none'; }
+    function closeSupplierEdit() {
+        if (APP_MODE === 'sourcedata') { supEditId = null; if (canWriteSuppliers()) openSupplierEdit(null); return; }
+        supEditId = null; const m = document.getElementById('sup-modal'); if (m) m.style.display = 'none';
+    }
     function supUseMyLocation() {
         const err = document.getElementById('sup-err');
         if (!navigator.geolocation) { err.innerText = 'المتصفح لا يدعم تحديد الموقع.'; return; }
@@ -2879,6 +2866,7 @@
         }
         const fromPricing = supQuickFromPricing;
         closeSupplierEdit();
+        const sm = document.getElementById('sup-msg'); if (sm) { sm.innerText = '✅ تم حفظ المورد «' + name + '»'; setTimeout(() => { sm.innerText = ''; }, 5000); }
         renderSuppliers();
         if (fromPricing) {
             const sel = document.getElementById('acc-supplier');
