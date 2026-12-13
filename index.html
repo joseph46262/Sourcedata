@@ -730,7 +730,7 @@
                 <div class="btn-row" style="margin:0;">
                     
                     
-                    <button class="btn btn-ghost" onclick="openImportPicker()">استيراد من Excel</button><button class="btn btn-ghost" onclick="downloadSupplierTemplate()">تحميل نموذج</button><input type="file" id="imp-file" accept=".xlsx,.csv,.txt" style="display:none" onchange="importFileChosen(this)"><button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
+                    <button class="btn btn-ghost" onclick="openImportPicker()">استيراد من Excel</button><button class="btn btn-ghost" onclick="downloadSupplierTemplate()">تحميل نموذج</button><input type="file" id="imp-file" accept=".xlsx,.xlsm,.csv,.txt" style="display:none" onchange="importFileChosen(this)"><button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
                 </div>
             </div>
             <p class="helper-note" style="margin:0;">نفس القائمة تظهر في برنامج قطع الغيار. إضافة مورد متاحة لمن لديه صلاحية، أما تعديل اسم مورد موجود وحذفه فللأدمن فقط.</p>
@@ -949,6 +949,7 @@
 <div id="imp-modal" class="recv-overlay" onclick="if(event.target===this)closeImport()">
     <div class="recv-box">
         <h3>استيراد الموردين من Excel</h3>
+        <div id="imp-sheet-wrap" class="form-group" style="display:none;"><label>اختر الشيت المطلوب:</label><select id="imp-sheet" onchange="importSheetChanged()"></select></div>
         <div id="imp-summary"></div>
         <div class="form-group" style="margin-top:10px;"><label>الموقف الضريبي للصفوف الفارغة (اختياري — مثل 1 أو 1.14):</label><input type="number" id="imp-tax" step="any" min="0" inputmode="decimal" oninput="renderImportPreview()"></div>
         <div id="imp-lists-wrap" class="form-group" style="display:none;"><label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="imp-addlists" checked style="width:auto;"> أضف القيم الجديدة (المكان / نوع الصنف) إلى قوائم الاختيارات</label></div>
@@ -2960,43 +2961,49 @@
         for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64;
         return n - 1;
     }
-    async function readXlsxRows(buf) {
+    async function readXlsxBook(buf) {
         const files = await unzipFiles(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^\/]+\.xml)$/.test(n));
-        let sheetPath = null;
         const wb = files['xl/workbook.xml'], rels = files['xl/_rels/workbook.xml.rels'];
+        const sheets = [];
         if (wb && rels) {
-            const sm = /<sheet\b[^>]*?r:id="([^"]+)"/.exec(wb);
-            if (sm) {
-                const tags = rels.match(/<Relationship\b[^>]*>/g) || [];
-                const tag = tags.find(t => t.indexOf('Id="' + sm[1] + '"') >= 0);
-                const tm = tag && /Target="([^"]+)"/.exec(tag);
-                if (tm) sheetPath = 'xl/' + tm[1].replace(/^\/?(xl\/)?/, '');
-            }
+            const relTags = rels.match(/<Relationship\b[^>]*>/g) || [];
+            (wb.match(/<sheet\b[^>]*>/g) || []).forEach((tag, i) => {
+                const rid = /r:id="([^"]+)"/.exec(tag), nm = /\bname="([^"]*)"/.exec(tag);
+                const rt = rid && relTags.find(t => t.indexOf('Id="' + rid[1] + '"') >= 0);
+                const tm = rt && /Target="([^"]+)"/.exec(rt);
+                if (!tm) return;
+                const path = 'xl/' + tm[1].replace(/^\/?(xl\/)?/, '');
+                if (files[path]) sheets.push({ name: nm ? xmlUnesc(nm[1]) : 'Sheet' + (i + 1), path, hidden: /state="(hidden|veryHidden)"/.test(tag) });
+            });
         }
-        if (!sheetPath || !files[sheetPath]) sheetPath = Object.keys(files).filter(k => /^xl\/worksheets\//.test(k)).sort()[0];
-        if (!sheetPath) throw new Error('لم أجد ورقة بيانات داخل الملف');
+        if (!sheets.length) Object.keys(files).filter(k => /^xl\/worksheets\//.test(k)).sort().forEach((k, i) => sheets.push({ name: 'Sheet' + (i + 1), path: k, hidden: false }));
+        if (!sheets.length) throw new Error('لم أجد ورقة بيانات داخل الملف');
         const ss = [];
         if (files['xl/sharedStrings.xml']) {
             const re = /<si\b[^>]*>([\s\S]*?)<\/si>/g; let m;
             while ((m = re.exec(files['xl/sharedStrings.xml']))) ss.push(xmlTexts(m[1]));
         }
-        const rows = []; const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g; let rm;
-        while ((rm = rowRe.exec(files[sheetPath]))) {
-            const row = []; const cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g; let cm;
-            while ((cm = cRe.exec(rm[1]))) {
-                const ref = /\br="([A-Z]+\d+)"/.exec(cm[1]); if (!ref) continue;
-                const t = (/\bt="(\w+)"/.exec(cm[1]) || [])[1];
-                const body = cm[3] || '';
-                let val = '';
-                if (t === 'inlineStr') val = xmlTexts(body);
-                else { const v = /<v>([\s\S]*?)<\/v>/.exec(body); if (v) val = t === 's' ? (ss[+v[1]] || '') : xmlUnesc(v[1]); }
-                row[xlsxColIdx(ref[1])] = val;
+        const rowsOf = (idx) => {
+            const xml = files[sheets[idx].path]; const rows = [];
+            const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g; let rm;
+            while ((rm = rowRe.exec(xml))) {
+                const row = []; const cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g; let cm;
+                while ((cm = cRe.exec(rm[1]))) {
+                    const ref = /\br="([A-Z]+\d+)"/.exec(cm[1]); if (!ref) continue;
+                    const t = (/\bt="(\w+)"/.exec(cm[1]) || [])[1];
+                    const body = cm[3] || '';
+                    let val = '';
+                    if (t === 'inlineStr') val = xmlTexts(body);
+                    else { const v = /<v>([\s\S]*?)<\/v>/.exec(body); if (v) val = t === 's' ? (ss[+v[1]] || '') : xmlUnesc(v[1]); }
+                    row[xlsxColIdx(ref[1])] = val;
+                }
+                rows.push(Array.from(row, x => x === undefined ? '' : String(x)));
             }
-            const full = Array.from(row, x => x === undefined ? '' : String(x));
-            rows.push(full);
-        }
-        return rows;
+            return rows;
+        };
+        return { sheets, rowsOf };
     }
+    async function readXlsxRows(buf, idx) { const bk = await readXlsxBook(buf); return bk.rowsOf(idx || 0); }
     function decodeCsvBuffer(buf) {
         try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
         catch (e) { return new TextDecoder('windows-1256').decode(buf); }
@@ -3075,20 +3082,44 @@
         if (!canWriteSuppliers()) { alert('ليس لديك صلاحية إضافة موردين.'); return; }
         try {
             const buf = await f.arrayBuffer();
-            let rows;
-            if (/\.xlsx$/i.test(f.name)) rows = await readXlsxRows(buf);
+            let rows, book = null, sheetIdx = 0;
+            if (/\.(xlsx|xlsm)$/i.test(f.name)) {
+                book = await readXlsxBook(buf);
+                // أفضل شيت افتراضياً: أول شيت فيه صف عناوين معروف وبيانات
+                let pick = -1, anyData = -1;
+                for (let i = 0; i < book.sheets.length; i++) {
+                    const mm = mapImportRows(book.rowsOf(i));
+                    if (mm.recs.length && anyData < 0) anyData = i;
+                    if (mm.hasHeader && mm.recs.length) { pick = i; break; }
+                }
+                sheetIdx = pick >= 0 ? pick : (anyData >= 0 ? anyData : 0);
+                rows = book.rowsOf(sheetIdx);
+            }
             else if (/\.(csv|txt)$/i.test(f.name)) rows = parseCsvRows(decodeCsvBuffer(buf));
-            else { alert('اختر ملف Excel بصيغة .xlsx (أو .csv). لو الملف .xls قديم افتحه في Excel واحفظه باسم .xlsx.'); return; }
+            else { alert('اختر ملف Excel بصيغة .xlsx أو .xlsm (أو .csv). لو الملف .xls قديم افتحه في Excel واحفظه باسم .xlsx.'); return; }
             const mapped = mapImportRows(rows);
-            if (!mapped.recs.length) { alert('لم أجد صفوف بيانات في الملف.'); return; }
-            impState = { fileName: f.name, recs: mapped.recs, hasHeader: mapped.hasHeader };
+            if (!mapped.recs.length && !(book && book.sheets.length > 1)) { alert('لم أجد صفوف بيانات في الملف.'); return; }
+            impState = { fileName: f.name, recs: mapped.recs, hasHeader: mapped.hasHeader, book, sheetIdx };
             const t = document.getElementById('imp-tax'); if (t) t.value = '';
             const cb = document.getElementById('imp-addlists'); if (cb) cb.checked = true;
+            const sw = document.getElementById('imp-sheet-wrap'), ss = document.getElementById('imp-sheet');
+            if (sw && ss) {
+                sw.style.display = book && book.sheets.length > 1 ? 'block' : 'none';
+                ss.innerHTML = book ? book.sheets.map((s, i) => `<option value="${i}" ${i === sheetIdx ? 'selected' : ''}>${escapeHtml(s.name)}${s.hidden ? ' (مخفية)' : ''}</option>`).join('') : '';
+                ss.value = String(sheetIdx);
+            }
             renderImportPreview();
             document.getElementById('imp-modal').style.display = 'flex';
         } catch (e) {
             alert('تعذر قراءة الملف: ' + (e && e.message ? e.message : e));
         }
+    }
+    function importSheetChanged() {
+        if (!impState || !impState.book) return;
+        const idx = parseInt(document.getElementById('imp-sheet').value, 10) || 0;
+        const mapped = mapImportRows(impState.book.rowsOf(idx));
+        impState.sheetIdx = idx; impState.recs = mapped.recs; impState.hasHeader = mapped.hasHeader;
+        renderImportPreview();
     }
     function buildImportPlan() {
         const defTax = parseFloat(String(document.getElementById('imp-tax').value || '').replace(',', '.'));
@@ -3120,7 +3151,8 @@
         const plan = buildImportPlan();
         const box = document.getElementById('imp-summary');
         const lim = (arr, f) => arr.slice(0, 8).map(f).join('، ') + (arr.length > 8 ? ' …' : '');
-        let h = `<div class="recv-sub">الملف: <b>${escapeHtml(impState.fileName)}</b>${impState.hasHeader ? '' : ' — لم أجد صف عناوين فاعتمدت ترتيب الأعمدة الافتراضي'}</div>`;
+        let h = `<div class="recv-sub">الملف: <b>${escapeHtml(impState.fileName)}</b>${impState.book ? ' — الشيت: <b>' + escapeHtml(impState.book.sheets[impState.sheetIdx].name) + '</b>' : ''}${impState.hasHeader ? '' : ' — لم أجد صف عناوين فاعتمدت ترتيب الأعمدة الافتراضي'}</div>`;
+        if (!impState.recs.length) h += `<div class="imp-line bad">لا توجد صفوف بيانات في هذا الشيت — اختر شيتاً آخر.</div>`;
         h += `<div class="imp-line ok">✔ سيتم إضافة <b class="num">${plan.ok.length}</b> مورد جديد</div>`;
         if (plan.dup.length) h += `<div class="imp-line warn">↷ تخطي <b class="num">${plan.dup.length}</b> لأن الاسم موجود بالفعل: ${escapeHtml(lim(plan.dup, d => d.name))}</div>`;
         if (plan.bad.length) h += `<div class="imp-line bad">✘ تعذر <b class="num">${plan.bad.length}</b> صف: ${escapeHtml(lim(plan.bad, d => 'صف ' + d.row + ' (' + d.why + ')'))}</div>`;
