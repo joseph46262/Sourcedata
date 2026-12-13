@@ -520,6 +520,10 @@
             @page { size:A4 landscape; margin:10mm; }
         }
         .sup-form { border-bottom:2px solid #d5dde5; padding-bottom:6px; margin-bottom:14px; }
+        .imp-line { margin:6px 0; padding:7px 10px; border-radius:6px; font-size:.88rem; }
+        .imp-line.ok { background:#e8f4e3; color:#2d6a1f; }
+        .imp-line.warn { background:#fff6df; color:#7a5a00; }
+        .imp-line.bad { background:#fdeceb; color:#a32a1f; }
         .sup-card { border:1px solid #d5dde5; border-inline-start:6px solid #3d6b2e; border-radius:8px; background:#fff; margin-top:10px; padding:10px 12px; }
         .sup-card.off { border-inline-start-color:#b3362a; opacity:.85; }
         .sup-card.star { border-inline-start-color:#e8a317; }
@@ -726,17 +730,13 @@
                 <div class="btn-row" style="margin:0;">
                     
                     
-                    <button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
+                    <button class="btn btn-ghost" onclick="openImportPicker()">استيراد من Excel</button><button class="btn btn-ghost" onclick="downloadSupplierTemplate()">تحميل نموذج</button><input type="file" id="imp-file" accept=".xlsx,.csv,.txt" style="display:none" onchange="importFileChosen(this)"><button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
                 </div>
             </div>
             <p class="helper-note" style="margin:0;">نفس القائمة تظهر في برنامج قطع الغيار. إضافة مورد متاحة لمن لديه صلاحية، أما تعديل اسم مورد موجود وحذفه فللأدمن فقط.</p>
             <div class="search-row">
                 <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
                 <input type="text" id="sup-search" autocomplete="off" placeholder="ابحث بالاسم أو التليفون أو العنوان أو النوع..." oninput="supState.q=this.value; renderSuppliers()">
-            </div>
-            <div class="filter-row">
-                <div class="form-group"><label>المكان:</label><select id="sup-f-place" onchange="supState.place=this.value; renderSuppliers()"></select></div>
-                <div class="form-group"><label>نوع الصنف:</label><select id="sup-f-type" onchange="supState.type=this.value; renderSuppliers()"></select></div>
             </div>
             <div id="sup-list"></div>
         </div>
@@ -946,6 +946,15 @@
     </div>
 </div>
 
+<div id="imp-modal" class="recv-overlay" onclick="if(event.target===this)closeImport()">
+    <div class="recv-box">
+        <h3>استيراد الموردين من Excel</h3>
+        <div id="imp-summary"></div>
+        <div class="form-group" style="margin-top:10px;"><label>الموقف الضريبي للصفوف الفارغة (اختياري — مثل 1 أو 1.14):</label><input type="number" id="imp-tax" step="any" min="0" inputmode="decimal" oninput="renderImportPreview()"></div>
+        <div id="imp-lists-wrap" class="form-group" style="display:none;"><label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="imp-addlists" checked style="width:auto;"> أضف القيم الجديدة (المكان / نوع الصنف) إلى قوائم الاختيارات</label></div>
+        <div class="btn-row"><button type="button" id="imp-go" class="btn btn-success" onclick="confirmImport()">استيراد</button><button type="button" class="btn btn-secondary" onclick="closeImport()">إلغاء</button></div>
+    </div>
+</div>
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
     <div class="recv-box">
         <h3>استلام الخامة</h3>
@@ -2767,7 +2776,7 @@
             const hay = normalizeAr([x.name, x.place, x.address, x.phone, x.phone2, x.itemType, x.description, x.notes, x.checkName].join(' '));
             return tokens.every(t => hay.includes(t));
         }).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-        if (!Object.keys(suppliers).length) { box.innerHTML = '<div class="empty">لا يوجد موردين بعد. اضغط «+ مورد جديد».</div>'; return; }
+        if (!Object.keys(suppliers).length) { box.innerHTML = '<div class="empty">لا يوجد موردين بعد. املأ الفورم بالأعلى واضغط «+ إضافة المورد».</div>'; return; }
         if (!list.length) { box.innerHTML = '<div class="empty">لا توجد نتائج مطابقة.</div>'; return; }
         const SYM = { ok: '✔', no: '✘', star: '*' };
         box.innerHTML = list.map(x => {
@@ -2910,6 +2919,247 @@
         renderSuppliers();
         const lm = document.getElementById('lst-msg'); if (lm) lm.innerText = '✅ تم حفظ القوائم — تظهر لكل المستخدمين.';
         await saveAndSyncAll(false);
+    }
+    // ===== IMPORT-LIB START =====
+    async function inflateRaw(u8) {
+        const ds = new DecompressionStream('deflate-raw');
+        const stream = new Blob([u8]).stream().pipeThrough(ds);
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    async function unzipFiles(buf, wanted) {
+        const u8 = new Uint8Array(buf), dv = new DataView(buf);
+        let e = -1;
+        for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+        if (e < 0) throw new Error('الملف ليس xlsx صالحاً');
+        const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+        const dec = new TextDecoder(); const out = {};
+        for (let k = 0; k < n; k++) {
+            if (dv.getUint32(p, true) !== 0x02014b50) break;
+            const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+            const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+            const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+            p += 46 + nl + el + cl;
+            if (!wanted(name)) continue;
+            const lnl = dv.getUint16(lo + 26, true), lel = dv.getUint16(lo + 28, true);
+            const data = u8.subarray(lo + 30 + lnl + lel, lo + 30 + lnl + lel + csize);
+            out[name] = dec.decode(method === 0 ? data : await inflateRaw(data));
+        }
+        return out;
+    }
+    function xmlUnesc(s) {
+        return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+            .replace(/&#(\d+);/g, (m, c) => String.fromCharCode(+c)).replace(/&#x([0-9a-fA-F]+);/g, (m, c) => String.fromCharCode(parseInt(c, 16))).replace(/&amp;/g, '&');
+    }
+    function xmlTexts(s) {
+        const out = []; const re = /<t\b[^>]*>([\s\S]*?)<\/t>/g; let m;
+        while ((m = re.exec(s))) out.push(xmlUnesc(m[1]));
+        return out.join('');
+    }
+    function xlsxColIdx(ref) {
+        const m = /^([A-Z]+)/.exec(ref); let n = 0;
+        for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64;
+        return n - 1;
+    }
+    async function readXlsxRows(buf) {
+        const files = await unzipFiles(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^\/]+\.xml)$/.test(n));
+        let sheetPath = null;
+        const wb = files['xl/workbook.xml'], rels = files['xl/_rels/workbook.xml.rels'];
+        if (wb && rels) {
+            const sm = /<sheet\b[^>]*?r:id="([^"]+)"/.exec(wb);
+            if (sm) {
+                const tags = rels.match(/<Relationship\b[^>]*>/g) || [];
+                const tag = tags.find(t => t.indexOf('Id="' + sm[1] + '"') >= 0);
+                const tm = tag && /Target="([^"]+)"/.exec(tag);
+                if (tm) sheetPath = 'xl/' + tm[1].replace(/^\/?(xl\/)?/, '');
+            }
+        }
+        if (!sheetPath || !files[sheetPath]) sheetPath = Object.keys(files).filter(k => /^xl\/worksheets\//.test(k)).sort()[0];
+        if (!sheetPath) throw new Error('لم أجد ورقة بيانات داخل الملف');
+        const ss = [];
+        if (files['xl/sharedStrings.xml']) {
+            const re = /<si\b[^>]*>([\s\S]*?)<\/si>/g; let m;
+            while ((m = re.exec(files['xl/sharedStrings.xml']))) ss.push(xmlTexts(m[1]));
+        }
+        const rows = []; const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g; let rm;
+        while ((rm = rowRe.exec(files[sheetPath]))) {
+            const row = []; const cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g; let cm;
+            while ((cm = cRe.exec(rm[1]))) {
+                const ref = /\br="([A-Z]+\d+)"/.exec(cm[1]); if (!ref) continue;
+                const t = (/\bt="(\w+)"/.exec(cm[1]) || [])[1];
+                const body = cm[3] || '';
+                let val = '';
+                if (t === 'inlineStr') val = xmlTexts(body);
+                else { const v = /<v>([\s\S]*?)<\/v>/.exec(body); if (v) val = t === 's' ? (ss[+v[1]] || '') : xmlUnesc(v[1]); }
+                row[xlsxColIdx(ref[1])] = val;
+            }
+            const full = Array.from(row, x => x === undefined ? '' : String(x));
+            rows.push(full);
+        }
+        return rows;
+    }
+    function decodeCsvBuffer(buf) {
+        try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
+        catch (e) { return new TextDecoder('windows-1256').decode(buf); }
+    }
+    function parseCsvRows(text) {
+        const first = text.split(/\r?\n/)[0] || '';
+        const delim = [',', ';', '\t'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+        const rows = []; let row = [], cur = '', q = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+            else if (ch === '"') q = true;
+            else if (ch === delim) { row.push(cur); cur = ''; }
+            else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+            else cur += ch;
+        }
+        if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+        return rows;
+    }
+    const IMPORT_COLS = [
+        { key: 'name', syn: ['الموردين', 'المورد', 'اسم المورد', 'الاسم', 'name'] },
+        { key: 'place', syn: ['المكان'] },
+        { key: 'address', syn: ['العنوان'] },
+        { key: 'phone', syn: ['رقم التليفون', 'التليفون', 'الهاتف', 'رقم الهاتف', 'تليفون'] },
+        { key: 'phone2', syn: ['رقم التليفون2', 'التليفون2', 'تليفون2', 'رقم الهاتف2'] },
+        { key: 'itemType', syn: ['نوع الصنف', 'الصنف', 'النوع'] },
+        { key: 'description', syn: ['الوصف'] },
+        { key: 'dealing', syn: ['حالة التعامل مع الشركة', 'حالة التعامل', 'التعامل'] },
+        { key: 'notes', syn: ['ملاحظات', 'ملاحظة'] },
+        { key: 'tax', syn: ['الموقف الضريبي', 'الضريبي', 'الضريبه'] },
+        { key: 'accountStatus', syn: ['الموقف الحسابي', 'الحسابي'] },
+        { key: 'checkName', syn: ['الاسم الذي يكتب به الشيك', 'اسم الشيك', 'الشيك'] },
+        { key: 'mapUrl', syn: ['اللوكيشن', 'الموقع', 'رابط الخريطه', 'location'] }
+    ];
+    function impNorm(s) { return normalizeAr(s).replace(/[\s:().\-_]/g, '').replace(/ذى/g, 'ذي'); }
+    function mapImportRows(rows) {
+        const synMap = {};
+        IMPORT_COLS.forEach(c => c.syn.forEach(sn => { synMap[impNorm(sn)] = c.key; }));
+        let headerAt = -1, colOf = {};
+        for (let r = 0; r < Math.min(rows.length, 6); r++) {
+            const m = {}; let hits = 0;
+            rows[r].forEach((h, i) => { const k = synMap[impNorm(h)]; if (k && m[k] === undefined) { m[k] = i; hits++; } });
+            if (hits >= 2 && m.name !== undefined) { headerAt = r; colOf = m; break; }
+        }
+        if (headerAt < 0) { IMPORT_COLS.forEach((c, i) => { colOf[c.key] = i; }); }
+        const recs = [];
+        for (let r = headerAt + 1; r < rows.length; r++) {
+            const get = (k) => colOf[k] === undefined ? '' : String(rows[r][colOf[k]] === undefined ? '' : rows[r][colOf[k]]).trim();
+            const v = {}; IMPORT_COLS.forEach(c => { v[c.key] = get(c.key); });
+            if (!Object.values(v).some(Boolean)) continue;
+            recs.push({ row: r + 1, v });
+        }
+        return { recs, hasHeader: headerAt >= 0 };
+    }
+    function impDealing(x) {
+        const t = String(x || '').trim().toLowerCase();
+        if (/[✘✗✖×]|^x$|^لا|متوقف|موقوف/.test(t)) return 'no';
+        if (/[*★]|خاص|مميز/.test(t)) return 'star';
+        return 'ok';
+    }
+    function impPhone(p) {
+        let t = String(p || '').trim();
+        if (/^\d{10}$/.test(t) && t[0] === '1') t = '0' + t;
+        return t;
+    }
+    // ===== IMPORT-LIB END =====
+    let impState = null;
+    function openImportPicker() {
+        if (!canWriteSuppliers()) { alert('ليس لديك صلاحية إضافة موردين.'); return; }
+        const f = document.getElementById('imp-file'); if (f) f.click();
+    }
+    async function importFileChosen(input) {
+        const f = input.files && input.files[0];
+        try { input.value = ''; } catch (e) {}
+        if (!f) return;
+        if (!canWriteSuppliers()) { alert('ليس لديك صلاحية إضافة موردين.'); return; }
+        try {
+            const buf = await f.arrayBuffer();
+            let rows;
+            if (/\.xlsx$/i.test(f.name)) rows = await readXlsxRows(buf);
+            else if (/\.(csv|txt)$/i.test(f.name)) rows = parseCsvRows(decodeCsvBuffer(buf));
+            else { alert('اختر ملف Excel بصيغة .xlsx (أو .csv). لو الملف .xls قديم افتحه في Excel واحفظه باسم .xlsx.'); return; }
+            const mapped = mapImportRows(rows);
+            if (!mapped.recs.length) { alert('لم أجد صفوف بيانات في الملف.'); return; }
+            impState = { fileName: f.name, recs: mapped.recs, hasHeader: mapped.hasHeader };
+            const t = document.getElementById('imp-tax'); if (t) t.value = '';
+            const cb = document.getElementById('imp-addlists'); if (cb) cb.checked = true;
+            renderImportPreview();
+            document.getElementById('imp-modal').style.display = 'flex';
+        } catch (e) {
+            alert('تعذر قراءة الملف: ' + (e && e.message ? e.message : e));
+        }
+    }
+    function buildImportPlan() {
+        const defTax = parseFloat(String(document.getElementById('imp-tax').value || '').replace(',', '.'));
+        const seen = new Set(); const plan = { ok: [], dup: [], bad: [], newPlaces: [], newTypes: [] };
+        const places = supList('places'), types = supList('itemTypes');
+        impState.recs.forEach(r => {
+            const v = r.v;
+            if (!v.name) { plan.bad.push({ row: r.row, why: 'بدون اسم مورد' }); return; }
+            const nn = normalizeAr(v.name);
+            if (supplierByNormName(v.name) || seen.has(nn)) { plan.dup.push({ row: r.row, name: v.name }); return; }
+            let tax = parseFloat(String(v.tax).replace(',', '.'));
+            if (!(tax > 0)) tax = defTax;
+            if (!(tax > 0)) { plan.bad.push({ row: r.row, name: v.name, why: 'الموقف الضريبي فارغ' }); return; }
+            seen.add(nn);
+            const an = normalizeAr(v.accountStatus);
+            const acc = an.includes('اجل') ? 'آجل' : (an.includes('خالص') ? 'خالص' : v.accountStatus);
+            const vals = sanitizeSupplier({
+                name: v.name, place: v.place, address: v.address, phone: impPhone(v.phone), phone2: impPhone(v.phone2), itemType: v.itemType,
+                description: v.description, dealing: impDealing(v.dealing), notes: v.notes, tax, accountStatus: acc, checkName: v.checkName, mapUrl: v.mapUrl
+            });
+            plan.ok.push(vals);
+            if (vals.place && !places.includes(vals.place) && !plan.newPlaces.includes(vals.place)) plan.newPlaces.push(vals.place);
+            if (vals.itemType && !types.includes(vals.itemType) && !plan.newTypes.includes(vals.itemType)) plan.newTypes.push(vals.itemType);
+        });
+        return plan;
+    }
+    function renderImportPreview() {
+        if (!impState) return;
+        const plan = buildImportPlan();
+        const box = document.getElementById('imp-summary');
+        const lim = (arr, f) => arr.slice(0, 8).map(f).join('، ') + (arr.length > 8 ? ' …' : '');
+        let h = `<div class="recv-sub">الملف: <b>${escapeHtml(impState.fileName)}</b>${impState.hasHeader ? '' : ' — لم أجد صف عناوين فاعتمدت ترتيب الأعمدة الافتراضي'}</div>`;
+        h += `<div class="imp-line ok">✔ سيتم إضافة <b class="num">${plan.ok.length}</b> مورد جديد</div>`;
+        if (plan.dup.length) h += `<div class="imp-line warn">↷ تخطي <b class="num">${plan.dup.length}</b> لأن الاسم موجود بالفعل: ${escapeHtml(lim(plan.dup, d => d.name))}</div>`;
+        if (plan.bad.length) h += `<div class="imp-line bad">✘ تعذر <b class="num">${plan.bad.length}</b> صف: ${escapeHtml(lim(plan.bad, d => 'صف ' + d.row + ' (' + d.why + ')'))}</div>`;
+        const nv = plan.newPlaces.concat(plan.newTypes);
+        if (nv.length) h += `<div class="imp-line warn">قيم غير موجودة في القوائم: ${escapeHtml(lim(nv, x => x))}</div>`;
+        box.innerHTML = h;
+        const lw = document.getElementById('imp-lists-wrap'); if (lw) lw.style.display = (nv.length && canAdminSuppliers()) ? 'block' : 'none';
+        const go = document.getElementById('imp-go'); if (go) { go.disabled = !plan.ok.length; go.innerText = plan.ok.length ? `استيراد ${plan.ok.length} مورد` : 'لا يوجد ما يُستورد'; }
+    }
+    function closeImport() { impState = null; const m = document.getElementById('imp-modal'); if (m) m.style.display = 'none'; }
+    async function confirmImport() {
+        if (!impState || !canWriteSuppliers()) return;
+        const plan = buildImportPlan();
+        if (!plan.ok.length) return;
+        const now = new Date().toISOString();
+        plan.ok.forEach(vals => {
+            const id = String(newId());
+            vals.createdBy = session.email || ''; vals.createdAt = now; vals.updatedBy = session.email || ''; vals.updatedAt = now;
+            suppliers[id] = vals;
+            queueOp(`@shared/suppliers/${id}`, vals);
+        });
+        const cb = document.getElementById('imp-addlists');
+        if (canAdminSuppliers() && cb && cb.checked && (plan.newPlaces.length || plan.newTypes.length)) {
+            const places = supList('places').concat(plan.newPlaces), types = supList('itemTypes').concat(plan.newTypes);
+            supplierLists = { places, itemTypes: types };
+            queueOp('@shared/supplierLists/places', places);
+            queueOp('@shared/supplierLists/itemTypes', types);
+        }
+        queueLog('supplier_import', `استيراد ${plan.ok.length} مورد من ملف ${impState.fileName}`);
+        const n = plan.ok.length, skipped = plan.dup.length + plan.bad.length;
+        closeImport();
+        renderSuppliers();
+        const sm = document.getElementById('sup-msg'); if (sm) { sm.innerText = `✅ تم استيراد ${n} مورد` + (skipped ? ` (تخطي ${skipped})` : ''); setTimeout(() => { sm.innerText = ''; }, 8000); }
+        await saveAndSyncAll(false);
+    }
+    function downloadSupplierTemplate() {
+        const csv = "﻿الموردين,المكان,العنوان,رقم التليفون,رقم التليفون2,نوع الصنف,الوصف,حالة التعامل مع الشركة,ملاحظات,الموقف الضريبي,الموقف الحسابي,الاسم الذي يكتب به الشيك,اللوكيشن\n" +
+            ["مثال: شركة الوطنية للمعادن", "القاهرة", "المنطقة الصناعية", "01001234567", "", "خامات", "ماسورة وزوايا", "✔", "", "1.14", "آجل", "شركة الوطنية للمعادن", ""].map(csvCell).join(',') + "\n";
+        downloadFileContent(csv, 'text/csv;charset=utf-8;', 'نموذج_استيراد_الموردين.csv');
     }
     function exportSuppliersCsv() {
         if (!canReadSuppliers()) return;
