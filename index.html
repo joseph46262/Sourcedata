@@ -519,6 +519,20 @@
             * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             @page { size:A4 landscape; margin:10mm; }
         }
+        .sup-tablewrap { overflow:auto; max-height:70vh; margin-top:10px; border:1px solid #d5dde5; border-radius:8px; background:#fff; }
+        .sup-table { border-collapse:collapse; width:100%; font-size:.82rem; }
+        .sup-table th { position:sticky; top:0; z-index:2; background:#1e3a8a; color:#fff; padding:8px 10px; white-space:nowrap; text-align:right; }
+        .sup-table td { padding:7px 10px; border-top:1px solid #e3e8ee; vertical-align:top; min-width:70px; }
+        .sup-table td.c-wide { min-width:160px; }
+        .sup-table td.c-num { white-space:nowrap; direction:ltr; text-align:right; }
+        .sup-table td.c-n, .sup-table td.c-sym { text-align:center; min-width:0; }
+        .sup-table td.c-act { white-space:nowrap; }
+        .sup-table td.c-name { position:sticky; inset-inline-start:0; background:#f7f9fc; min-width:140px; }
+        .sup-table tr.off td { background:#fdf0ee; color:#7a2a22; }
+        .sup-table tr.off td.c-name { background:#fbe3df; }
+        .sup-table tr.star td.c-name { box-shadow:inset -4px 0 0 #e8a317; }
+        .sup-table tr:hover td { background:#eef4ff; }
+        .sup-table a { color:var(--primary); font-weight:700; }
         .sup-card { border:1px solid #d5dde5; border-inline-start:6px solid #3d6b2e; border-radius:8px; background:#fff; margin-top:10px; padding:10px 12px; }
         .sup-card.off { border-inline-start-color:#b3362a; opacity:.85; }
         .sup-card.star { border-inline-start-color:#e8a317; }
@@ -587,6 +601,7 @@
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
                 <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
                 <li id="li-suppliers"><button type="button" class="tree-item" id="tab-suppliers" onclick="switchTab('suppliers')"><span class="ti-ico">🏭</span><span class="ti-text">الموردين</span></button></li>
+                <li id="li-sd-settings" style="display:none"><button type="button" class="tree-item" id="tab-sd-settings" onclick="switchTab('sdsettings')"><span class="ti-ico">⚙️</span><span class="ti-text">الإعدادات</span></button></li>
                 <li class="tree-group" id="li-reports" style="display:none">
                     <button type="button" class="tree-item tree-parent" id="tab-reports" onclick="onReportsParentClick()"><span class="ti-ico">📊</span><span class="ti-text">التقارير</span><span class="tree-arrow">▾</span></button>
                     <ul class="tree-children">
@@ -689,7 +704,7 @@
                 <h3 style="margin:0;">الموردين (قائمة مشتركة)</h3>
                 <div class="btn-row" style="margin:0;">
                     <button class="btn btn-success" onclick="openSupplierEdit(null)">+ مورد جديد</button>
-                    <button class="btn btn-ghost admin-only" onclick="openListsEdit()">قوائم الاختيارات</button>
+                    
                     <button class="btn btn-ghost" onclick="exportSuppliersCsv()">تصدير Excel</button>
                 </div>
             </div>
@@ -703,6 +718,15 @@
                 <div class="form-group"><label>نوع الصنف:</label><select id="sup-f-type" onchange="supState.type=this.value; renderSuppliers()"></select></div>
             </div>
             <div id="sup-list"></div>
+        </div>
+
+        <div id="sdsettings-section" class="card" style="display:none;">
+            <h3 style="margin:0 0 6px;">الإعدادات — قوائم الاختيارات</h3>
+            <p class="helper-note" style="margin:0 0 10px;">للأدمن فقط. اكتب كل خيار في سطر مستقل. التعديل يظهر فوراً لكل المستخدمين وفي برنامج الخامات وقطع الغيار. حذف خيار من القائمة لا يغيّر الموردين المسجلين به من قبل.</p>
+            <div class="form-group"><label>الأماكن:</label><textarea id="lst-places" class="lst" rows="10"></textarea></div>
+            <div class="form-group"><label>أنواع الأصناف:</label><textarea id="lst-types" class="lst" rows="10"></textarea></div>
+            <div class="btn-row"><button class="btn btn-primary" onclick="saveLists()">حفظ القوائم</button></div>
+            <div id="lst-msg" class="helper-note" style="color:#2d6a1f;font-weight:700;"></div>
         </div>
 
         <div id="reports-section" class="card" style="display:none;">
@@ -935,18 +959,6 @@
     </div>
 </div>
 
-<div id="lists-modal" class="recv-overlay" onclick="if(event.target===this)closeListsEdit()">
-    <div class="recv-box">
-        <h3>قوائم الاختيارات</h3>
-        <div class="recv-sub">اكتب كل خيار في سطر. التعديل يظهر لكل المستخدمين.</div>
-        <div class="form-group"><label>الأماكن:</label><textarea id="lst-places" class="lst"></textarea></div>
-        <div class="form-group"><label>أنواع الأصناف:</label><textarea id="lst-types" class="lst"></textarea></div>
-        <div class="btn-row">
-            <button class="btn btn-primary" onclick="saveLists()">حفظ</button>
-            <button class="btn btn-secondary" onclick="closeListsEdit()">إلغاء</button>
-        </div>
-    </div>
-</div>
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
     <div class="recv-box">
         <h3>استلام الخامة</h3>
@@ -2106,6 +2118,7 @@
             const li = el && (el.tagName === 'LI' ? el : (el.closest ? el.closest('li') : null));
             if (li && li.parentNode) li.parentNode.removeChild(li);
         });
+        const sl = document.getElementById('li-sd-settings'); if (sl) sl.style.display = canAdminSuppliers() ? '' : 'none';
         applyAccountsVisibility();
         switchTab('suppliers');
     }
@@ -2458,12 +2471,22 @@
         if (repSec) repSec.style.display = 'none';
         const supSec = document.getElementById('suppliers-section');
         if (supSec) supSec.style.display = 'none';
+        const sdSet = document.getElementById('sdsettings-section');
+        if (sdSet) sdSet.style.display = 'none';
+        if (tab === 'sdsettings' && !(APP_MODE === 'sourcedata' && canAdminSuppliers())) tab = currentTab = 'suppliers';
         if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
-        const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
+        const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports' || (tab === 'suppliers' && APP_MODE === 'sourcedata'));
         const _rp = document.getElementById('tab-reports'); if (_rp) _rp.classList.toggle('active-parent', tab === 'reports');
-        if (tab === 'suppliers') {
+        if (tab === 'sdsettings') {
+            const b = document.getElementById('tab-sd-settings'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            sdSet.style.display = 'block';
+            fillListsForm();
+        } else if (tab === 'suppliers') {
             const b = document.getElementById('tab-suppliers'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
@@ -2759,18 +2782,31 @@
         if (!Object.keys(suppliers).length) { box.innerHTML = '<div class="empty">لا يوجد موردين بعد. اضغط «+ مورد جديد».</div>'; return; }
         if (!list.length) { box.innerHTML = '<div class="empty">لا توجد نتائج مطابقة.</div>'; return; }
         const SYM = { ok: '✔', no: '✘', star: '*' };
-        box.innerHTML = list.map(x => {
-            const used = Object.values(accounts).filter(a => a.supplierId === x.id).length;
-            const tel = (n) => n ? `<a href="tel:${escapeHtml(String(n).replace(/[^0-9+]/g, ''))}">${escapeHtml(n)}</a>` : '';
-            const map = x.mapUrl ? `<a href="${escapeHtml(mapHref(x.mapUrl))}" target="_blank" rel="noopener">📍 الخريطة</a>` : '';
-            return `<article class="sup-card ${x.dealing === 'no' ? 'off' : x.dealing === 'star' ? 'star' : ''}">
-                <div class="rec-title"><span class="sup-sym ${x.dealing}">${SYM[x.dealing]}</span><span class="sup-name">${escapeHtml(x.name)}</span>${x.itemType ? `<span class="rec-mat">${escapeHtml(x.itemType)}</span>` : ''}${x.place ? `<span class="stars-lbl">${escapeHtml(x.place)}</span>` : ''}</div>
-                <div class="sup-lines">${tel(x.phone)}${tel(x.phone2)}${map}${x.address ? `<span>العنوان: <b>${escapeHtml(x.address)}</b></span>` : ''}</div>
-                <div class="sup-lines"><span>الموقف الضريبي: <b class="num">${x.tax || '—'}</b></span><span>الموقف الحسابي: <b>${escapeHtml(x.accountStatus || '—')}</b></span>${x.checkName ? `<span>اسم الشيك: <b>${escapeHtml(x.checkName)}</b></span>` : ''}${used ? `<span>مسعّر في <b class="num">${used}</b> عملية شراء</span>` : ''}</div>
-                ${x.description ? `<div class="sup-lines"><span>الوصف: <b>${escapeHtml(x.description)}</b></span></div>` : ''}${x.notes ? `<div class="sup-lines"><span>ملاحظات: <b>${escapeHtml(x.notes)}</b></span></div>` : ''}
-                <div class="rec-actions">${canWriteSuppliers() ? `<button type="button" class="btn btn-edit" onclick="openSupplierEdit('${x.id}')">تعديل</button>` : ''}${canAdminSuppliers() ? `<button type="button" class="btn btn-danger" onclick="deleteSupplier('${x.id}')">حذف</button>` : ''}</div>
-            </article>`;
+        const tel = (n) => n ? `<a href="tel:${escapeHtml(String(n).replace(/[^0-9+]/g, ''))}">${escapeHtml(n)}</a>` : '';
+        const rows = list.map((x, i) => {
+            const map = x.mapUrl ? `<a href="${escapeHtml(mapHref(x.mapUrl))}" target="_blank" rel="noopener">📍 فتح</a>` : '';
+            return `<tr class="${x.dealing === 'no' ? 'off' : x.dealing === 'star' ? 'star' : ''}">
+                <td class="c-n">${i + 1}</td>
+                <td class="c-name"><b>${escapeHtml(x.name)}</b></td>
+                <td>${escapeHtml(x.place || '')}</td>
+                <td class="c-wide">${escapeHtml(x.address || '')}</td>
+                <td class="c-num">${tel(x.phone)}</td>
+                <td class="c-num">${tel(x.phone2)}</td>
+                <td>${escapeHtml(x.itemType || '')}</td>
+                <td class="c-wide">${escapeHtml(x.description || '')}</td>
+                <td class="c-sym"><span class="sup-sym ${x.dealing}">${SYM[x.dealing] || ''}</span></td>
+                <td class="c-wide">${escapeHtml(x.notes || '')}</td>
+                <td class="c-num">${x.tax || '—'}</td>
+                <td>${escapeHtml(x.accountStatus || '')}</td>
+                <td>${escapeHtml(x.checkName || '')}</td>
+                <td>${map}</td>
+                <td class="c-act">${canWriteSuppliers() ? `<button type="button" class="btn btn-edit" onclick="openSupplierEdit('${x.id}')">تعديل</button>` : ''}${canAdminSuppliers() ? `<button type="button" class="btn btn-danger" onclick="deleteSupplier('${x.id}')">حذف</button>` : ''}</td>
+            </tr>`;
         }).join('');
+        box.innerHTML = `<div class="helper-note" style="margin:8px 0 0;">عدد الموردين المعروضين: <b>${list.length}</b> من ${Object.keys(suppliers).length}</div>
+            <div class="sup-tablewrap"><table class="sup-table"><thead><tr>
+                <th>#</th><th>الموردين</th><th>المكان</th><th>العنوان</th><th>رقم التليفون</th><th>رقم التليفون2</th><th>نوع الصنف</th><th>الوصف</th><th>حالة التعامل</th><th>ملاحظات</th><th>الموقف الضريبي</th><th>الموقف الحسابي</th><th>الاسم الذي يكتب به الشيك</th><th>اللوكيشن</th><th></th>
+            </tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     let supEditId = null, supQuickFromPricing = false;
@@ -2862,11 +2898,15 @@
         renderSuppliers();
         await saveAndSyncAll(false);
     }
-    function openListsEdit() {
-        if (!canAdminSuppliers()) return;
+    function fillListsForm() {
         document.getElementById('lst-places').value = supList('places').join('\n');
         document.getElementById('lst-types').value = supList('itemTypes').join('\n');
-        document.getElementById('lists-modal').style.display = 'flex';
+        const m = document.getElementById('lst-msg'); if (m) m.innerText = '';
+    }
+    function openListsEdit() {
+        if (!canAdminSuppliers()) return;
+        fillListsForm();
+        const m = document.getElementById('lists-modal'); if (m) m.style.display = 'flex';
     }
     function closeListsEdit() { const m = document.getElementById('lists-modal'); if (m) m.style.display = 'none'; }
     async function saveLists() {
@@ -2880,6 +2920,7 @@
         queueLog('supplier_lists', 'تعديل قوائم اختيارات الموردين');
         closeListsEdit();
         renderSuppliers();
+        const lm = document.getElementById('lst-msg'); if (lm) lm.innerText = '✅ تم حفظ القوائم — تظهر لكل المستخدمين.';
         await saveAndSyncAll(false);
     }
     function exportSuppliersCsv() {
