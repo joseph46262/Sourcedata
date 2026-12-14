@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sourcedata-cache-v1';
+const CACHE_NAME = 'sourcedata-cache-v9';
 const CORE_ASSETS = [
   './',
   './index.html',
